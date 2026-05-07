@@ -37,7 +37,7 @@
     position: relative;
     width: 800px;
     height: 560px;
-    background: radial-gradient(ellipse at center, #b6c98a 0%, #6b8e4e 70%, #2d4a2f 100%);
+    background: #6b8ec9;
     border: 4px solid #3a2a14;
     border-radius: 8px;
     overflow: hidden;
@@ -160,8 +160,10 @@
   const scoreboard = document.getElementById('scoreboard');
   const restartBtn = document.getElementById('restart');
 
-  // Cible
-  const target = { x: W * 0.78, y: H * 0.4, r: 110 };
+  // Vue 3D-ish : la cible est positionnée à l'horizon, plus petite
+  // (z = 1 au niveau de la cible, z = 0 au niveau de la caméra/joueur)
+  const horizonY = H * 0.45;
+  const target = { x: W * 0.5, y: horizonY - 30, r: 70 };
 
   // États : IDLE -> DRAWING -> AIMING -> RELEASING -> RESULT
   const PHASE = { IDLE:'IDLE', DRAWING:'DRAWING', AIMING:'AIMING', RELEASING:'RELEASING', GAMEOVER:'GAMEOVER' };
@@ -209,74 +211,183 @@
     '#fafafa'  // 1
   ];
 
-  function drawTarget() {
-    // poteau
-    ctx.fillStyle = '#5a3a1a';
-    ctx.fillRect(target.x - 6, target.y, 12, H - target.y);
+  function drawScene() {
+    // ciel
+    const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
+    sky.addColorStop(0, '#4a6fa5');
+    sky.addColorStop(1, '#cfd8c0');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, horizonY);
 
-    // anneaux : 10 cercles
+    // soleil
+    ctx.fillStyle = 'rgba(255, 240, 180, 0.7)';
+    ctx.beginPath();
+    ctx.arc(W * 0.78, horizonY - 60, 28, 0, Math.PI*2);
+    ctx.fill();
+
+    // collines lointaines
+    ctx.fillStyle = '#4a6e3a';
+    ctx.beginPath();
+    ctx.moveTo(0, horizonY);
+    for (let x = 0; x <= W; x += 40) {
+      const y = horizonY - 20 - 15 * Math.sin(x * 0.01) - 10 * Math.cos(x * 0.023);
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(W, horizonY);
+    ctx.fill();
+
+    // sol avec perspective : dégradé vert
+    const ground = ctx.createLinearGradient(0, horizonY, 0, H);
+    ground.addColorStop(0, '#6b8e4e');
+    ground.addColorStop(1, '#3a5a28');
+    ctx.fillStyle = ground;
+    ctx.fillRect(0, horizonY, W, H - horizonY);
+
+    // grille de perspective : lignes qui convergent vers le point de fuite
+    const vp = { x: W * 0.5, y: horizonY };
+    ctx.strokeStyle = 'rgba(0,0,0,0.15)';
+    ctx.lineWidth = 1;
+    for (let i = -8; i <= 8; i++) {
+      ctx.beginPath();
+      ctx.moveTo(vp.x + i * 80, H);
+      ctx.lineTo(vp.x, vp.y);
+      ctx.stroke();
+    }
+    // lignes horizontales en perspective
+    for (let i = 1; i <= 8; i++) {
+      const t = i / 8;
+      const y = horizonY + (H - horizonY) * (1 - Math.pow(1 - t, 1.6));
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+      ctx.stroke();
+    }
+  }
+
+  function drawTarget() {
+    // poteau qui descend jusqu'au sol
+    const postBase = horizonY + 80;
+    ctx.fillStyle = '#3a2a14';
+    ctx.fillRect(target.x - 4, target.y + target.r * 0.6, 8, postBase - (target.y + target.r * 0.6));
+    // ombre au sol
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath();
+    ctx.ellipse(target.x, postBase, target.r * 0.7, 8, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    // anneaux : 10 cercles, légère ellipse pour le tilt
     for (let i = 0; i < 10; i++) {
       const radius = target.r * (1 - i / 10);
       ctx.beginPath();
-      ctx.arc(target.x, target.y, radius, 0, Math.PI*2);
+      ctx.ellipse(target.x, target.y, radius, radius * 0.97, 0, 0, Math.PI*2);
       ctx.fillStyle = ringColors[i];
       ctx.fill();
       ctx.strokeStyle = 'rgba(0,0,0,0.4)';
       ctx.lineWidth = 1;
       ctx.stroke();
     }
-    // bullseye dot
     ctx.beginPath();
-    ctx.arc(target.x, target.y, 3, 0, Math.PI*2);
+    ctx.arc(target.x, target.y, 2, 0, Math.PI*2);
     ctx.fillStyle = '#000';
     ctx.fill();
   }
 
-  function drawArcher() {
-    const ax = 100, ay = H * 0.55;
-    // corps
-    ctx.fillStyle = '#3a2a14';
-    ctx.fillRect(ax - 4, ay, 8, 80);
+  // Vue première personne : l'arc tenu par la main gauche au premier plan
+  // suit le viseur avec un petit décalage pour la sensation de profondeur
+  function drawBowFirstPerson() {
+    if (phase === PHASE.RELEASING || phase === PHASE.GAMEOVER) return;
+
+    // l'arc se positionne au centre/bas, légèrement décalé selon la visée
+    const cx = W * 0.5 + (mouse.x - W * 0.5) * 0.15;
+    const cy = H * 0.95 + (mouse.y - horizonY) * 0.1;
+
+    const bowH = 320;        // hauteur de l'arc à l'écran
+    const bowW = 90;
+    const grip = { x: cx, y: cy - bowH * 0.45 };
+
+    // ombre de la main au sol
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
     ctx.beginPath();
-    ctx.arc(ax, ay - 12, 14, 0, Math.PI*2);
-    ctx.fillStyle = '#e8c39e';
+    ctx.ellipse(cx, H - 8, 70, 10, 0, 0, Math.PI*2);
     ctx.fill();
-    // arc
-    ctx.strokeStyle = '#6b3a1a';
-    ctx.lineWidth = 4;
+
+    // bras gauche tenant la poignée
+    ctx.strokeStyle = '#e8c39e';
+    ctx.lineWidth = 22;
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(ax + 20, ay + 20, 50, -Math.PI/2.2, Math.PI/2.2);
+    ctx.moveTo(cx - 80, H + 10);
+    ctx.lineTo(grip.x, grip.y + 20);
     ctx.stroke();
-    // corde
-    const stringPull = phase === PHASE.DRAWING ? drawPower * 25
-                     : phase === PHASE.AIMING  ? 25
-                     : 0;
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 1;
+    // manche
+    ctx.strokeStyle = '#3a2a14';
+    ctx.lineWidth = 12;
     ctx.beginPath();
-    const topX = ax + 20 + 50 * Math.cos(-Math.PI/2.2);
-    const topY = ay + 20 + 50 * Math.sin(-Math.PI/2.2);
-    const botX = ax + 20 + 50 * Math.cos(Math.PI/2.2);
-    const botY = ay + 20 + 50 * Math.sin(Math.PI/2.2);
+    ctx.moveTo(grip.x, grip.y - 30);
+    ctx.lineTo(grip.x, grip.y + 30);
+    ctx.stroke();
+
+    // limbes (arcs supérieur et inférieur) en deux courbes
+    ctx.strokeStyle = '#6b3a1a';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(grip.x, grip.y - 30);
+    ctx.quadraticCurveTo(grip.x - bowW, grip.y - bowH * 0.25, grip.x - 10, grip.y - bowH * 0.5);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(grip.x, grip.y + 30);
+    ctx.quadraticCurveTo(grip.x - bowW, grip.y + bowH * 0.25, grip.x - 10, grip.y + bowH * 0.5);
+    ctx.stroke();
+
+    // corde : tirée vers la droite (vers la main qui tient)
+    const pull = phase === PHASE.DRAWING ? drawPower * 60
+              : phase === PHASE.AIMING  ? 60
+              : 0;
+    const topX = grip.x - 10, topY = grip.y - bowH * 0.5;
+    const botX = grip.x - 10, botY = grip.y + bowH * 0.5;
+    const nockX = grip.x + pull;
+    const nockY = grip.y;
+
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
     ctx.moveTo(topX, topY);
-    ctx.lineTo(ax + 20 - stringPull, ay + 20);
+    ctx.lineTo(nockX, nockY);
     ctx.lineTo(botX, botY);
     ctx.stroke();
 
-    // flèche encochée (phases 1 et 2)
+    // flèche encochée pointant vers le viseur (premier plan, donc grosse)
     if (phase === PHASE.DRAWING || phase === PHASE.AIMING) {
-      ctx.strokeStyle = '#c9a14a';
-      ctx.lineWidth = 2;
+      const tipX = grip.x - 60;
+      const tipY = grip.y;
+      // hampe
+      ctx.strokeStyle = '#d6b070';
+      ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.moveTo(ax + 20 - stringPull, ay + 20);
-      ctx.lineTo(ax + 80, ay + 20);
+      ctx.moveTo(nockX, nockY);
+      ctx.lineTo(tipX, tipY);
       ctx.stroke();
+      // empennage
+      ctx.fillStyle = '#e63946';
+      ctx.beginPath();
+      ctx.moveTo(nockX, nockY - 6);
+      ctx.lineTo(nockX + 14, nockY);
+      ctx.lineTo(nockX, nockY + 6);
+      ctx.fill();
       // pointe
       ctx.fillStyle = '#888';
       ctx.beginPath();
-      ctx.moveTo(ax + 80, ay + 20);
-      ctx.lineTo(ax + 75, ay + 17);
-      ctx.lineTo(ax + 75, ay + 23);
+      ctx.moveTo(tipX, tipY);
+      ctx.lineTo(tipX + 8, tipY - 3);
+      ctx.lineTo(tipX + 8, tipY + 3);
+      ctx.fill();
+    }
+
+    // main droite (cordeaux)
+    if (phase === PHASE.DRAWING || phase === PHASE.AIMING) {
+      ctx.fillStyle = '#e8c39e';
+      ctx.beginPath();
+      ctx.arc(nockX + 6, nockY, 14, 0, Math.PI*2);
       ctx.fill();
     }
   }
@@ -300,33 +411,44 @@
     ctx.stroke();
   }
 
-  function drawArrows() {
-    // flèches plantées
+  function drawPlantedArrows() {
+    // flèches fichées dans la cible (au loin, donc petites)
     for (const a of arrows) {
       ctx.save();
       ctx.translate(a.x, a.y);
-      ctx.rotate(a.angle || 0);
-      ctx.fillStyle = '#c9a14a';
-      ctx.fillRect(-30, -1, 30, 2);
+      ctx.rotate(-0.3);
+      ctx.fillStyle = '#d6b070';
+      ctx.fillRect(0, -0.8, 14, 1.6);
       ctx.fillStyle = '#e63946';
-      ctx.fillRect(-30, -3, 4, 6);
+      ctx.fillRect(12, -2, 3, 4);
       ctx.restore();
     }
-    // flèche en vol
-    if (flying) {
-      ctx.save();
-      ctx.translate(flying.x, flying.y);
-      ctx.rotate(flying.angle);
-      ctx.fillStyle = '#c9a14a';
-      ctx.fillRect(-30, -1, 30, 2);
-      ctx.fillStyle = '#888';
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(-5, -3);
-      ctx.lineTo(-5, 3);
-      ctx.fill();
-      ctx.restore();
-    }
+  }
+
+  function drawFlyingArrow() {
+    if (!flying) return;
+    ctx.save();
+    ctx.translate(flying.x, flying.y);
+    ctx.rotate(flying.angle);
+    ctx.scale(flying.scale, flying.scale);
+    // hampe
+    ctx.fillStyle = '#d6b070';
+    ctx.fillRect(-50, -1.5, 50, 3);
+    // empennage
+    ctx.fillStyle = '#e63946';
+    ctx.beginPath();
+    ctx.moveTo(-50, -5);
+    ctx.lineTo(-58, 0);
+    ctx.lineTo(-50, 5);
+    ctx.fill();
+    // pointe
+    ctx.fillStyle = '#bbb';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-6, -3);
+    ctx.lineTo(-6, 3);
+    ctx.fill();
+    ctx.restore();
   }
 
   function computeScore(hx, hy) {
@@ -345,18 +467,20 @@
     const powerErr = (1 - powerOk) * 80;    // si peu tendu, ça tombe
     const spread = 4 + fatigue * 60;
 
-    const ax = 100 + 80; // sortie de la flèche
-    const ay = H * 0.55 + 20;
+    // point de départ : devant le tireur (premier plan), point d'arrivée : zone cible
+    const ax = W * 0.5;
+    const ay = H * 0.85;
     let tx = mouse.x + (Math.random() - 0.5) * spread;
     let ty = mouse.y + (Math.random() - 0.5) * spread + powerErr;
 
     flying = {
+      sx: ax, sy: ay,
       x: ax, y: ay,
       tx, ty,
-      vx: (tx - ax) / 18,
-      vy: (ty - ay) / 18,
+      duration: 0.55,         // s
+      life: 0,
       angle: Math.atan2(ty - ay, tx - ax),
-      life: 0
+      scale: 1
     };
     phase = PHASE.RELEASING;
     messageEl.textContent = 'Décoche !';
@@ -409,20 +533,24 @@
         shoot();
       }
     } else if (phase === PHASE.RELEASING && flying) {
-      flying.x += flying.vx;
-      flying.y += flying.vy;
       flying.life += dt;
-      if (Math.hypot(flying.x - flying.tx, flying.y - flying.ty) < 8 || flying.life > 1.2) {
-        landArrow();
-      }
+      const t = Math.min(1, flying.life / flying.duration);
+      // ease-out pour ralentir près de la cible
+      const e = 1 - Math.pow(1 - t, 2);
+      flying.x = flying.sx + (flying.tx - flying.sx) * e;
+      flying.y = flying.sy + (flying.ty - flying.sy) * e;
+      flying.scale = 1 - 0.7 * e;     // grosse au départ, petite à l'arrivée
+      if (t >= 1) landArrow();
     }
 
-    // rendu
+    // rendu (du fond vers le premier plan)
     ctx.clearRect(0, 0, W, H);
+    drawScene();
     drawTarget();
-    drawArrows();
-    drawArcher();
+    drawPlantedArrows();
     drawCrosshair();
+    drawBowFirstPerson();
+    drawFlyingArrow();
 
     requestAnimationFrame(loop);
   }
