@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Tir à l'arc — Simulateur</title>
+<style>
+  :root {
+    --bg: #1a2a1f;
+    --fg: #f5e9c9;
+    --accent: #c9a14a;
+    --danger: #c0392b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: linear-gradient(180deg, #2d4a2f 0%, #6b8e4e 60%, #c9b27a 100%);
+    color: var(--fg);
+    font-family: Georgia, "Times New Roman", serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    user-select: none;
+  }
+  h1 {
+    margin: 16px 0 4px;
+    letter-spacing: 2px;
+  }
+  #hud {
+    display: flex;
+    gap: 24px;
+    margin-bottom: 8px;
+    font-size: 18px;
+  }
+  #hud div { background: rgba(0,0,0,0.35); padding: 6px 14px; border-radius: 6px; }
+  #stage {
+    position: relative;
+    width: 800px;
+    height: 560px;
+    background: radial-gradient(ellipse at center, #b6c98a 0%, #6b8e4e 70%, #2d4a2f 100%);
+    border: 4px solid #3a2a14;
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: crosshair;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  }
+  canvas { position: absolute; top: 0; left: 0; }
+  #message {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0,0,0,0.6);
+    color: var(--fg);
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 16px;
+    pointer-events: none;
+  }
+  #timer {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: rgba(0,0,0,0.6);
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 18px;
+    font-weight: bold;
+  }
+  #timer.danger { color: var(--danger); }
+  #power {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    width: 200px;
+    height: 16px;
+    background: rgba(0,0,0,0.4);
+    border: 1px solid var(--fg);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  #power div {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #4a8, #c9a14a, #c0392b);
+    transition: width 0.05s linear;
+  }
+  #scoreboard {
+    margin-top: 12px;
+    display: flex;
+    gap: 8px;
+  }
+  .arrow-slot {
+    width: 40px; height: 40px;
+    border: 2px solid var(--fg);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.3);
+    font-weight: bold;
+  }
+  button {
+    margin-top: 12px;
+    padding: 10px 24px;
+    font-family: inherit;
+    font-size: 16px;
+    background: var(--accent);
+    color: #1a1a1a;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  button:hover { background: #e0b85a; }
+  #help {
+    max-width: 800px;
+    margin-top: 12px;
+    text-align: center;
+    font-size: 14px;
+    opacity: 0.85;
+  }
+</style>
+</head>
+<body>
+  <h1>🏹 Tir à l'arc</h1>
+  <div id="hud">
+    <div>Flèches : <span id="arrowsLeft">6</span>/6</div>
+    <div>Score : <span id="score">0</span></div>
+    <div>Manche : <span id="lastScore">—</span></div>
+  </div>
+
+  <div id="stage">
+    <canvas id="game" width="800" height="560"></canvas>
+    <div id="message">Maintenez le clic pour bander l'arc</div>
+    <div id="timer">6.0</div>
+    <div id="power"><div id="powerFill"></div></div>
+  </div>
+
+  <div id="scoreboard"></div>
+  <button id="restart" style="display:none">Rejouer</button>
+
+  <div id="help">
+    <strong>Phase 1</strong> : maintenez le clic gauche pour tirer la corde (jauge en bas).<br>
+    <strong>Phase 2</strong> : visez avec la souris. Vous avez <strong>6 secondes</strong> avant que le bras ne fatigue : la visée tremble de plus en plus.<br>
+    Relâchez le clic pour décocher. Score selon le cercle touché : de 0 (hors cible) à 10 (centre).
+  </div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  const messageEl = document.getElementById('message');
+  const timerEl   = document.getElementById('timer');
+  const powerFill = document.getElementById('powerFill');
+  const arrowsLeftEl = document.getElementById('arrowsLeft');
+  const scoreEl   = document.getElementById('score');
+  const lastScoreEl = document.getElementById('lastScore');
+  const scoreboard = document.getElementById('scoreboard');
+  const restartBtn = document.getElementById('restart');
+
+  // Cible
+  const target = { x: W * 0.78, y: H * 0.4, r: 110 };
+
+  // États : IDLE -> DRAWING -> AIMING -> RELEASING -> RESULT
+  const PHASE = { IDLE:'IDLE', DRAWING:'DRAWING', AIMING:'AIMING', RELEASING:'RELEASING', GAMEOVER:'GAMEOVER' };
+  let phase = PHASE.IDLE;
+
+  let arrowsLeft = 6;
+  let totalScore = 0;
+  let scores = [];
+
+  let drawPower = 0;          // 0..1
+  const DRAW_RATE = 0.7;      // par seconde
+  const MIN_DRAW = 0.5;       // seuil pour passer en visée
+
+  let aimTime = 0;            // s écoulées en phase 2
+  const AIM_LIMIT = 6.0;
+
+  let mouse = { x: W/2, y: H/2, down: false };
+  let arrows = [];            // flèches déjà tirées (pour affichage)
+  let flying = null;          // flèche en vol
+
+  // Affichage des emplacements de flèches
+  function renderSlots() {
+    scoreboard.innerHTML = '';
+    for (let i = 0; i < 6; i++) {
+      const s = document.createElement('div');
+      s.className = 'arrow-slot';
+      s.textContent = scores[i] !== undefined ? scores[i] : '';
+      scoreboard.appendChild(s);
+    }
+    arrowsLeftEl.textContent = arrowsLeft;
+    scoreEl.textContent = totalScore;
+  }
+
+  // Couleurs anneaux (10 -> 0)
+  const ringColors = [
+    '#fff100', // 10
+    '#fff100', // 9
+    '#e63946', // 8
+    '#e63946', // 7
+    '#1d6fb8', // 6
+    '#1d6fb8', // 5
+    '#111',    // 4
+    '#111',    // 3
+    '#fafafa', // 2
+    '#fafafa'  // 1
+  ];
+
+  function drawTarget() {
+    // poteau
+    ctx.fillStyle = '#5a3a1a';
+    ctx.fillRect(target.x - 6, target.y, 12, H - target.y);
+
+    // anneaux : 10 cercles
+    for (let i = 0; i < 10; i++) {
+      const radius = target.r * (1 - i / 10);
+      ctx.beginPath();
+      ctx.arc(target.x, target.y, radius, 0, Math.PI*2);
+      ctx.fillStyle = ringColors[i];
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    // bullseye dot
+    ctx.beginPath();
+    ctx.arc(target.x, target.y, 3, 0, Math.PI*2);
+    ctx.fillStyle = '#000';
+    ctx.fill();
+  }
+
+  function drawArcher() {
+    const ax = 100, ay = H * 0.55;
+    // corps
+    ctx.fillStyle = '#3a2a14';
+    ctx.fillRect(ax - 4, ay, 8, 80);
+    ctx.beginPath();
+    ctx.arc(ax, ay - 12, 14, 0, Math.PI*2);
+    ctx.fillStyle = '#e8c39e';
+    ctx.fill();
+    // arc
+    ctx.strokeStyle = '#6b3a1a';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(ax + 20, ay + 20, 50, -Math.PI/2.2, Math.PI/2.2);
+    ctx.stroke();
+    // corde
+    const stringPull = phase === PHASE.DRAWING ? drawPower * 25
+                     : phase === PHASE.AIMING  ? 25
+                     : 0;
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    const topX = ax + 20 + 50 * Math.cos(-Math.PI/2.2);
+    const topY = ay + 20 + 50 * Math.sin(-Math.PI/2.2);
+    const botX = ax + 20 + 50 * Math.cos(Math.PI/2.2);
+    const botY = ay + 20 + 50 * Math.sin(Math.PI/2.2);
+    ctx.moveTo(topX, topY);
+    ctx.lineTo(ax + 20 - stringPull, ay + 20);
+    ctx.lineTo(botX, botY);
+    ctx.stroke();
+
+    // flèche encochée (phases 1 et 2)
+    if (phase === PHASE.DRAWING || phase === PHASE.AIMING) {
+      ctx.strokeStyle = '#c9a14a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(ax + 20 - stringPull, ay + 20);
+      ctx.lineTo(ax + 80, ay + 20);
+      ctx.stroke();
+      // pointe
+      ctx.fillStyle = '#888';
+      ctx.beginPath();
+      ctx.moveTo(ax + 80, ay + 20);
+      ctx.lineTo(ax + 75, ay + 17);
+      ctx.lineTo(ax + 75, ay + 23);
+      ctx.fill();
+    }
+  }
+
+  function drawCrosshair() {
+    if (phase !== PHASE.AIMING) return;
+    // tremblement croissant
+    const t = aimTime / AIM_LIMIT;
+    const wobble = 2 + t * t * 30;
+    const wx = mouse.x + (Math.random() - 0.5) * wobble;
+    const wy = mouse.y + (Math.random() - 0.5) * wobble;
+
+    ctx.strokeStyle = t > 0.7 ? '#c0392b' : 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(wx, wy, 14, 0, Math.PI*2);
+    ctx.moveTo(wx - 22, wy); ctx.lineTo(wx - 6, wy);
+    ctx.moveTo(wx + 6, wy);  ctx.lineTo(wx + 22, wy);
+    ctx.moveTo(wx, wy - 22); ctx.lineTo(wx, wy - 6);
+    ctx.moveTo(wx, wy + 6);  ctx.lineTo(wx, wy + 22);
+    ctx.stroke();
+  }
+
+  function drawArrows() {
+    // flèches plantées
+    for (const a of arrows) {
+      ctx.save();
+      ctx.translate(a.x, a.y);
+      ctx.rotate(a.angle || 0);
+      ctx.fillStyle = '#c9a14a';
+      ctx.fillRect(-30, -1, 30, 2);
+      ctx.fillStyle = '#e63946';
+      ctx.fillRect(-30, -3, 4, 6);
+      ctx.restore();
+    }
+    // flèche en vol
+    if (flying) {
+      ctx.save();
+      ctx.translate(flying.x, flying.y);
+      ctx.rotate(flying.angle);
+      ctx.fillStyle = '#c9a14a';
+      ctx.fillRect(-30, -1, 30, 2);
+      ctx.fillStyle = '#888';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-5, -3);
+      ctx.lineTo(-5, 3);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function computeScore(hx, hy) {
+    const d = Math.hypot(hx - target.x, hy - target.y);
+    if (d > target.r) return 0;
+    // 10 anneaux : score = ceil((1 - d/r) * 10), cap 10
+    const s = Math.ceil((1 - d / target.r) * 10);
+    return Math.max(1, Math.min(10, s));
+  }
+
+  function shoot() {
+    // calculer la dispersion en fonction du temps de visée et de la puissance
+    const t = aimTime / AIM_LIMIT;
+    const fatigue = t * t;                  // pénalité forte en fin de timer
+    const powerOk = drawPower;              // 0..1 (devrait être ~1)
+    const powerErr = (1 - powerOk) * 80;    // si peu tendu, ça tombe
+    const spread = 4 + fatigue * 60;
+
+    const ax = 100 + 80; // sortie de la flèche
+    const ay = H * 0.55 + 20;
+    let tx = mouse.x + (Math.random() - 0.5) * spread;
+    let ty = mouse.y + (Math.random() - 0.5) * spread + powerErr;
+
+    flying = {
+      x: ax, y: ay,
+      tx, ty,
+      vx: (tx - ax) / 18,
+      vy: (ty - ay) / 18,
+      angle: Math.atan2(ty - ay, tx - ax),
+      life: 0
+    };
+    phase = PHASE.RELEASING;
+    messageEl.textContent = 'Décoche !';
+  }
+
+  function landArrow() {
+    const score = computeScore(flying.tx, flying.ty);
+    arrows.push({ x: flying.tx, y: flying.ty, angle: flying.angle, score });
+    scores.push(score);
+    totalScore += score;
+    arrowsLeft--;
+    lastScoreEl.textContent = score;
+    flying = null;
+    renderSlots();
+
+    if (arrowsLeft <= 0) {
+      phase = PHASE.GAMEOVER;
+      messageEl.textContent = `Partie terminée ! Score final : ${totalScore} / 60`;
+      restartBtn.style.display = 'inline-block';
+    } else {
+      phase = PHASE.IDLE;
+      drawPower = 0;
+      aimTime = 0;
+      messageEl.textContent = 'Maintenez le clic pour bander l\'arc';
+      timerEl.textContent = '6.0';
+      timerEl.classList.remove('danger');
+    }
+  }
+
+  // boucle de jeu
+  let lastT = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+
+    if (phase === PHASE.DRAWING) {
+      drawPower = Math.min(1, drawPower + DRAW_RATE * dt);
+      powerFill.style.width = (drawPower * 100) + '%';
+      if (drawPower >= MIN_DRAW) {
+        messageEl.textContent = 'Visez puis relâchez (6 s)';
+      }
+    } else if (phase === PHASE.AIMING) {
+      aimTime += dt;
+      const remain = Math.max(0, AIM_LIMIT - aimTime);
+      timerEl.textContent = remain.toFixed(1);
+      if (remain < 2) timerEl.classList.add('danger');
+      if (aimTime >= AIM_LIMIT) {
+        // tir forcé (les bras lâchent)
+        messageEl.textContent = 'Trop tard, les bras lâchent !';
+        shoot();
+      }
+    } else if (phase === PHASE.RELEASING && flying) {
+      flying.x += flying.vx;
+      flying.y += flying.vy;
+      flying.life += dt;
+      if (Math.hypot(flying.x - flying.tx, flying.y - flying.ty) < 8 || flying.life > 1.2) {
+        landArrow();
+      }
+    }
+
+    // rendu
+    ctx.clearRect(0, 0, W, H);
+    drawTarget();
+    drawArrows();
+    drawArcher();
+    drawCrosshair();
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  // entrées
+  const stage = document.getElementById('stage');
+  stage.addEventListener('mousemove', e => {
+    const rect = stage.getBoundingClientRect();
+    mouse.x = e.clientX - rect.left;
+    mouse.y = e.clientY - rect.top;
+  });
+  stage.addEventListener('mousedown', e => {
+    if (e.button !== 0) return;
+    if (phase === PHASE.IDLE) {
+      phase = PHASE.DRAWING;
+      drawPower = 0;
+      messageEl.textContent = 'Tendez la corde…';
+    }
+  });
+  stage.addEventListener('mouseup', e => {
+    if (e.button !== 0) return;
+    if (phase === PHASE.DRAWING) {
+      if (drawPower >= MIN_DRAW) {
+        phase = PHASE.AIMING;
+        aimTime = 0;
+        messageEl.textContent = 'Visez puis relâchez (6 s)';
+      } else {
+        // pas assez tendu : on annule
+        phase = PHASE.IDLE;
+        drawPower = 0;
+        powerFill.style.width = '0%';
+        messageEl.textContent = 'Pas assez tendu, recommencez';
+      }
+    } else if (phase === PHASE.AIMING) {
+      shoot();
+    }
+  });
+
+  restartBtn.addEventListener('click', () => {
+    arrowsLeft = 6;
+    totalScore = 0;
+    scores = [];
+    arrows = [];
+    flying = null;
+    drawPower = 0;
+    aimTime = 0;
+    phase = PHASE.IDLE;
+    powerFill.style.width = '0%';
+    timerEl.textContent = '6.0';
+    timerEl.classList.remove('danger');
+    lastScoreEl.textContent = '—';
+    messageEl.textContent = 'Maintenez le clic pour bander l\'arc';
+    restartBtn.style.display = 'none';
+    renderSlots();
+  });
+
+  renderSlots();
+})();
+</script>
+</body>
+</html>
