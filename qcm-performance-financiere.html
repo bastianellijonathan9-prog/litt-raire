@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QCM — A2. Piloter la performance financière de l'entreprise</title>
+<style>
+  :root {
+    --primary:#1a3a5c;--accent:#2e7d9f;--success:#2e7d52;--danger:#c0392b;
+    --warning:#d4a017;--bg:#f4f6f9;--card:#ffffff;--text:#1c1c2e;
+    --muted:#6b7280;--border:#dde3ec;--radius:10px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding:20px;}
+  header{background:var(--primary);color:#fff;border-radius:var(--radius);padding:24px 32px;margin-bottom:24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;}
+  header h1{font-size:1.3rem;line-height:1.4;}
+  header small{opacity:.75;font-size:.82rem;}
+  #timer-box{background:rgba(255,255,255,.15);border-radius:8px;padding:10px 20px;text-align:center;min-width:120px;}
+  #timer-box .label{font-size:.7rem;text-transform:uppercase;letter-spacing:.1em;opacity:.8;}
+  #timer{font-size:2rem;font-weight:700;letter-spacing:.05em;}
+  #timer.warning{color:#ffd166;}
+  #timer.danger{color:#ef4444;animation:pulse 1s infinite;}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+  #progress-label{font-size:.82rem;color:var(--muted);margin-bottom:6px;text-align:right;}
+  #progress-bar-wrap{background:var(--border);border-radius:99px;height:8px;margin-bottom:24px;overflow:hidden;}
+  #progress-bar{height:100%;background:linear-gradient(90deg,var(--accent),#4fc3f7);width:0%;transition:width .4s;border-radius:99px;}
+  .section-title{background:var(--primary);color:#fff;padding:10px 18px;border-radius:8px 8px 0 0;font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;margin-top:28px;}
+  .q-card{background:var(--card);border:1px solid var(--border);border-top:none;padding:20px 24px;}
+  .q-card:last-of-type,.q-card:not(:has(+.q-card)){border-radius:0 0 var(--radius) var(--radius);}
+  .q-num{font-size:.72rem;color:var(--accent);font-weight:700;text-transform:uppercase;margin-bottom:5px;}
+  .q-text{font-size:.98rem;font-weight:600;margin-bottom:12px;line-height:1.55;}
+  .options{display:flex;flex-direction:column;gap:7px;}
+  .opt{display:flex;align-items:flex-start;gap:11px;padding:10px 14px;border:1.5px solid var(--border);border-radius:8px;cursor:pointer;transition:border-color .15s,background .15s;user-select:none;line-height:1.45;font-size:.93rem;}
+  .opt:hover{border-color:var(--accent);background:#eef6fb;}
+  .opt input[type=radio]{accent-color:var(--accent);margin-top:3px;flex-shrink:0;}
+  .opt.correct{border-color:var(--success)!important;background:#e9f5ee!important;}
+  .opt.wrong{border-color:var(--danger)!important;background:#fdecea!important;}
+  .opt.missed{border-color:var(--success)!important;background:#e9f5ee!important;opacity:.75;}
+  .opt.disabled{cursor:default;}
+  .feedback{display:none;margin-top:12px;padding:11px 15px;border-radius:8px;font-size:.875rem;line-height:1.5;}
+  .feedback.show{display:block;}
+  .feedback.ok{background:#d1fae5;border-left:4px solid var(--success);color:#1a5c3a;}
+  .feedback.ko{background:#fee2e2;border-left:4px solid var(--danger);color:#7f1d1d;}
+  #submit-btn{display:block;margin:32px auto 0;background:var(--primary);color:#fff;border:none;border-radius:var(--radius);padding:14px 44px;font-size:1.05rem;font-weight:600;cursor:pointer;transition:background .2s,transform .1s;letter-spacing:.03em;}
+  #submit-btn:hover{background:var(--accent);transform:translateY(-1px);}
+  #submit-btn:disabled{opacity:.4;cursor:default;transform:none;}
+  #results{display:none;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:36px;margin-top:32px;text-align:center;}
+  #results h2{font-size:1.5rem;color:var(--primary);margin-bottom:8px;}
+  #score-display{font-size:3.2rem;font-weight:800;margin:14px 0 4px;}
+  .excellent{color:var(--success)!important;} .good{color:var(--accent)!important;} .medium{color:var(--warning)!important;} .poor{color:var(--danger)!important;}
+  #mention{font-size:1.1rem;font-weight:600;margin-bottom:20px;}
+  #breakdown{text-align:left;margin:20px auto;max-width:500px;}
+  #breakdown h3{font-size:.88rem;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:10px;}
+  .brow{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border);font-size:.9rem;}
+  .brow span:last-child{font-weight:700;}
+  #restart-btn{margin-top:22px;background:var(--primary);color:#fff;border:none;border-radius:8px;padding:11px 30px;font-size:.98rem;cursor:pointer;transition:background .2s;}
+  #restart-btn:hover{background:var(--accent);}
+  @media(max-width:600px){header{padding:14px 16px;}header h1{font-size:1rem;}.q-card{padding:14px 12px;}}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>A2 — Piloter la performance financière de l'entreprise</h1>
+    <small>QCM · 35 questions · Référentiel BTS CG / DCG · Durée conseillée&nbsp;: 45 min</small>
+  </div>
+  <div id="timer-box">
+    <div class="label">Temps restant</div>
+    <div id="timer">45:00</div>
+  </div>
+</header>
+
+<div id="progress-label">Question <span id="answered-count">0</span> / 35 répondue(s)</div>
+<div id="progress-bar-wrap"><div id="progress-bar"></div></div>
+
+<form id="qcm-form">
+
+<!-- ===== C2.1 ===== -->
+<div class="section-title">Compétence 2.1 — Établir un prévisionnel pluriannuel de trésorerie</div>
+
+<div class="q-card" data-answer="B">
+  <div class="q-num">Question 1</div>
+  <div class="q-text">Le prévisionnel pluriannuel de trésorerie couvre généralement une période de&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q1" value="A"> A. 1 an</label>
+    <label class="opt"><input type="radio" name="q1" value="B"> B. 3 à 5 ans</label>
+    <label class="opt"><input type="radio" name="q1" value="C"> C. 6 à 10 ans</label>
+    <label class="opt"><input type="radio" name="q1" value="D"> D. 10 à 15 ans</label>
+  </div>
+  <div class="feedback">Le prévisionnel pluriannuel s'inscrit dans la vision stratégique à moyen terme, soit typiquement <strong>3 à 5 ans</strong>. Il permet d'anticiper les besoins de financement à long terme.</div>
+</div>
+
+<div class="q-card" data-answer="C">
+  <div class="q-num">Question 2</div>
+  <div class="q-text">Parmi les éléments suivants, lequel est un flux de trésorerie d'investissement (FTI) ?</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q2" value="A"> A. Paiement des salaires</label>
+    <label class="opt"><input type="radio" name="q2" value="B"> B. Remboursement d'un emprunt bancaire</label>
+    <label class="opt"><input type="radio" name="q2" value="C"> C. Acquisition d'une immobilisation corporelle</label>
+    <label class="opt"><input type="radio" name="q2" value="D"> D. Encaissement des ventes clients</label>
+  </div>
+  <div class="feedback">L'<strong>acquisition d'une immobilisation</strong> est un FTI. Les salaires = FTE (exploitation), le remboursement d'emprunt = FTF (financement), les encaissements clients = FTE.</div>
+</div>
+
+<div class="q-card" data-answer="A">
+  <div class="q-num">Question 3</div>
+  <div class="q-text">Le besoin en fonds de roulement (BFR) augmente lorsque&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q3" value="A"> A. Le délai de règlement clients augmente</label>
+    <label class="opt"><input type="radio" name="q3" value="B"> B. Le délai de règlement fournisseurs augmente</label>
+    <label class="opt"><input type="radio" name="q3" value="C"> C. Les stocks diminuent</label>
+    <label class="opt"><input type="radio" name="q3" value="D"> D. Le chiffre d'affaires diminue</label>
+  </div>
+  <div class="feedback"><strong>BFR = Stocks + Créances clients − Dettes fournisseurs.</strong> Un délai client plus long gonfle les créances → BFR augmente. Un délai fournisseur plus long réduit le BFR.</div>
+</div>
+
+<div class="q-card" data-answer="D">
+  <div class="q-num">Question 4</div>
+  <div class="q-text">La méthode qui projette les flux à partir du résultat net ajusté des éléments non monétaires est&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q4" value="A"> A. La méthode directe (encaissements/décaissements bruts)</label>
+    <label class="opt"><input type="radio" name="q4" value="B"> B. La méthode du ratio de trésorerie</label>
+    <label class="opt"><input type="radio" name="q4" value="C"> C. La méthode du fonds de roulement normatif</label>
+    <label class="opt"><input type="radio" name="q4" value="D"> D. La méthode indirecte (EBE / CAF)</label>
+  </div>
+  <div class="feedback">La <strong>méthode indirecte</strong> part du résultat net ou de l'EBE, corrige les éléments non décaissés (dotations aux amortissements) et les variations de BFR pour obtenir le flux de trésorerie d'exploitation.</div>
+</div>
+
+<div class="q-card" data-answer="B">
+  <div class="q-num">Question 5</div>
+  <div class="q-text">La capacité d'autofinancement (CAF) se calcule principalement comme&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q5" value="A"> A. Résultat net + Dividendes versés</label>
+    <label class="opt"><input type="radio" name="q5" value="B"> B. Résultat net + Dotations aux amortissements et provisions − Reprises</label>
+    <label class="opt"><input type="radio" name="q5" value="C"> C. EBE − Impôt sur les sociétés</label>
+    <label class="opt"><input type="radio" name="q5" value="D"> D. Chiffre d'affaires − Charges variables</label>
+  </div>
+  <div class="feedback"><strong>CAF = Résultat net + Charges non décaissées (dotations) − Produits non encaissés (reprises).</strong> Elle mesure la ressource interne générée par l'activité.</div>
+</div>
+
+<div class="q-card" data-answer="C">
+  <div class="q-num">Question 6</div>
+  <div class="q-text">Un prévisionnel pluriannuel de trésorerie en déficit structurel sur 3 ans indique que l'entreprise&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q6" value="A"> A. Distribue trop peu de dividendes</label>
+    <label class="opt"><input type="radio" name="q6" value="B"> B. Réalise des bénéfices insuffisants sur le plan comptable</label>
+    <label class="opt"><input type="radio" name="q6" value="C"> C. Devra recourir à des financements externes supplémentaires</label>
+    <label class="opt"><input type="radio" name="q6" value="D"> D. Dispose d'un excédent de fonds de roulement</label>
+  </div>
+  <div class="feedback">Un déficit structurel de trésorerie sur plusieurs années signifie que les flux internes ne couvrent pas les besoins → <strong>recours à des financements externes</strong> (emprunt, augmentation de capital) inévitable.</div>
+</div>
+
+<!-- ===== C2.2 ===== -->
+<div class="section-title">Compétence 2.2 — Élaborer le budget prévisionnel de trésorerie à moyen terme</div>
+
+<div class="q-card" data-answer="A">
+  <div class="q-num">Question 7</div>
+  <div class="q-text">Le budget de trésorerie à moyen terme est généralement établi sur&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q7" value="A"> A. 1 à 3 ans, avec un découpage mensuel ou trimestriel</label>
+    <label class="opt"><input type="radio" name="q7" value="B"> B. 1 semaine, avec un découpage journalier</label>
+    <label class="opt"><input type="radio" name="q7" value="C"> C. 10 ans, avec un découpage annuel</label>
+    <label class="opt"><input type="radio" name="q7" value="D"> D. 1 mois, avec un découpage hebdomadaire</label>
+  </div>
+  <div class="feedback">Le budget à <strong>moyen terme (1 à 3 ans)</strong> découpé mensuellement ou trimestriellement est l'intermédiaire entre le plan pluriannuel stratégique et le plan de trésorerie opérationnel.</div>
+</div>
+
+<div class="q-card" data-answer="D">
+  <div class="q-num">Question 8</div>
+  <div class="q-text">Le solde de trésorerie fin de période se calcule&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q8" value="A"> A. Total encaissements − Total décaissements</label>
+    <label class="opt"><input type="radio" name="q8" value="B"> B. Solde initial × Taux d'intérêt + Encaissements</label>
+    <label class="opt"><input type="radio" name="q8" value="C"> C. Résultat net + Amortissements − BFR</label>
+    <label class="opt"><input type="radio" name="q8" value="D"> D. Solde initial + Total encaissements − Total décaissements</label>
+  </div>
+  <div class="feedback"><strong>Solde final = Solde initial + Encaissements − Décaissements.</strong> Le solde initial de la période est indispensable ; le confondre avec le solde net de la période est une erreur fréquente.</div>
+</div>
+
+<div class="q-card" data-answer="B">
+  <div class="q-num">Question 9</div>
+  <div class="q-text">Dans le budget de trésorerie, la TVA collectée est enregistrée&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q9" value="A"> A. À la facturation, quel que soit l'encaissement</label>
+    <label class="opt"><input type="radio" name="q9" value="B"> B. À l'encaissement effectif du client</label>
+    <label class="opt"><input type="radio" name="q9" value="C"> C. Lors de la déclaration fiscale mensuelle</label>
+    <label class="opt"><input type="radio" name="q9" value="D"> D. Au moment du paiement à l'État</label>
+  </div>
+  <div class="feedback">Le budget de trésorerie raisonne en <strong>flux réels</strong>. La TVA collectée est donc prise en compte <strong>au moment de l'encaissement client</strong>, pas à la date de facturation.</div>
+</div>
+
+<div class="q-card" data-answer="C">
+  <div class="q-num">Question 10</div>
+  <div class="q-text">Face à un solde négatif en mars dans le budget de trésorerie, la première action du trésorier est de&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q10" value="A"> A. Réduire immédiatement tous les investissements annuels</label>
+    <label class="opt"><input type="radio" name="q10" value="B"> B. Augmenter les tarifs de vente</label>
+    <label class="opt"><input type="radio" name="q10" value="C"> C. Identifier l'origine du déficit et rechercher un financement court terme adapté</label>
+    <label class="opt"><input type="radio" name="q10" value="D"> D. Clôturer l'exercice comptable anticipativement</label>
+  </div>
+  <div class="feedback">Le trésorier <strong>diagnostique l'origine</strong> (décalage ponctuel ou structurel ?) puis mobilise les solutions : escompte, découvert autorisé, affacturage, mobilisation Dailly…</div>
+</div>
+
+<div class="q-card" data-answer="A">
+  <div class="q-num">Question 11</div>
+  <div class="q-text">L'affacturage (factoring) permet à l'entreprise de&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q11" value="A"> A. Céder ses créances clients à un factor pour obtenir des liquidités immédiates</label>
+    <label class="opt"><input type="radio" name="q11" value="B"> B. Emprunter auprès de la Banque centrale européenne</label>
+    <label class="opt"><input type="radio" name="q11" value="C"> C. Émettre des obligations sur le marché financier</label>
+    <label class="opt"><input type="radio" name="q11" value="D"> D. Reporter le paiement fournisseur de 90 jours</label>
+  </div>
+  <div class="feedback"><strong>L'affacturage</strong> consiste à céder ses créances à un organisme (factor) qui avance le montant, déduction de sa commission. Cela réduit le délai de recouvrement et améliore la trésorerie immédiatement.</div>
+</div>
+
+<!-- ===== C2.3 ===== -->
+<div class="section-title">Compétence 2.3 — Concevoir le plan de trésorerie</div>
+
+<div class="q-card" data-answer="B">
+  <div class="q-num">Question 12</div>
+  <div class="q-text">Le plan de trésorerie opérationnel se distingue du budget de trésorerie par&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q12" value="A"> A. Un horizon de 5 ans au lieu d'1 an</label>
+    <label class="opt"><input type="radio" name="q12" value="B"> B. Un horizon très court terme (semaine/quinzaine/mois) et une maille pouvant être journalière</label>
+    <label class="opt"><input type="radio" name="q12" value="C"> C. L'absence de prise en compte des décaissements fournisseurs</label>
+    <label class="opt"><input type="radio" name="q12" value="D"> D. Son utilisation réservée aux grandes entreprises cotées</label>
+  </div>
+  <div class="feedback">Le <strong>plan de trésorerie opérationnel</strong> est un outil de pilotage au jour le jour (horizon quelques jours à quelques semaines). Il permet d'éviter les incidents de paiement et d'optimiser les placements.</div>
+</div>
+
+<div class="q-card" data-answer="C">
+  <div class="q-num">Question 13</div>
+  <div class="q-text">La « règle d'or » de la gestion de trésorerie stipule que&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q13" value="A"> A. La trésorerie doit être maximisée à tout instant</label>
+    <label class="opt"><input type="radio" name="q13" value="B"> B. Les dettes fournisseurs doivent être payées au comptant</label>
+    <label class="opt"><input type="radio" name="q13" value="C"> C. La trésorerie doit tendre vers zéro : ni excédentaire ni déficitaire</label>
+    <label class="opt"><input type="radio" name="q13" value="D"> D. Le fonds de roulement doit toujours dépasser le BFR</label>
+  </div>
+  <div class="feedback"><strong>Trésorerie zéro</strong> est l'objectif opérationnel : une trésorerie trop excédentaire est un manque à gagner, un déficit génère des agios. L'excédent est placé, le déficit est financé.</div>
+</div>
+
+<div class="q-card" data-answer="D">
+  <div class="q-num">Question 14</div>
+  <div class="q-text">L'escompte commercial permet à une entreprise de&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q14" value="A"> A. Différer le paiement de ses impôts</label>
+    <label class="opt"><input type="radio" name="q14" value="B"> B. Émettre des billets de trésorerie sur le marché monétaire</label>
+    <label class="opt"><input type="radio" name="q14" value="C"> C. Accorder un délai de paiement supplémentaire à ses clients</label>
+    <label class="opt"><input type="radio" name="q14" value="D"> D. Mobiliser une créance non échue auprès de sa banque en échange de liquidités immédiates</label>
+  </div>
+  <div class="feedback"><strong>L'escompte commercial</strong> : remise d'un effet de commerce (traite, LCR) à la banque avant son échéance → la banque avance les fonds moins les agios.</div>
+</div>
+
+<div class="q-card" data-answer="A">
+  <div class="q-num">Question 15</div>
+  <div class="q-text">La position de trésorerie en date de valeur diffère de la position en date d'opération car&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q15" value="A"> A. Les banques appliquent des jours de valeur qui décalent la disponibilité réelle des fonds</label>
+    <label class="opt"><input type="radio" name="q15" value="B"> B. La comptabilité enregistre les flux avec 30 jours de retard</label>
+    <label class="opt"><input type="radio" name="q15" value="C"> C. La TVA est déduite différemment selon les deux méthodes</label>
+    <label class="opt"><input type="radio" name="q15" value="D"> D. Les virements intrabancaires sont exclus de la date de valeur</label>
+  </div>
+  <div class="feedback">Les <strong>jours de valeur</strong> sont les décalages appliqués par les banques entre la date d'opération et la date à laquelle les fonds sont réellement disponibles. Maîtriser cette notion évite les agios pour découvert fictif.</div>
+</div>
+
+<div class="q-card" data-answer="B">
+  <div class="q-num">Question 16</div>
+  <div class="q-text">La convention de fusion de trésorerie (cash pooling) dans un groupe permet de&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q16" value="A"> A. Distribuer des dividendes inter-filiales</label>
+    <label class="opt"><input type="radio" name="q16" value="B"> B. Centraliser les soldes de trésorerie des filiales pour optimiser le financement du groupe</label>
+    <label class="opt"><input type="radio" name="q16" value="C"> C. Fusionner les bilans comptables des entités</label>
+    <label class="opt"><input type="radio" name="q16" value="D"> D. Exonérer les filiales de l'impôt sur les sociétés</label>
+  </div>
+  <div class="feedback">Le <strong>cash pooling</strong> centralise les excédents des filiales bénéficiaires pour financer celles en déficit, réduisant ainsi le recours coûteux au crédit bancaire externe pour chaque entité.</div>
+</div>
+
+<!-- ===== C2.4 ===== -->
+<div class="section-title">Compétence 2.4 — Piloter la gestion du portefeuille d'actifs de l'entreprise</div>
+
+<div class="q-card" data-answer="C">
+  <div class="q-num">Question 17</div>
+  <div class="q-text">La diversification d'un portefeuille d'actifs vise principalement à&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q17" value="A"> A. Maximiser le rendement sans contrainte</label>
+    <label class="opt"><input type="radio" name="q17" value="B"> B. Concentrer les placements sur un seul actif très rentable</label>
+    <label class="opt"><input type="radio" name="q17" value="C"> C. Réduire le risque global en combinant des actifs peu corrélés</label>
+    <label class="opt"><input type="radio" name="q17" value="D"> D. Éliminer tout risque de marché</label>
+  </div>
+  <div class="feedback">La <strong>diversification</strong> (théorie de Markowitz) réduit le risque spécifique en combinant des actifs dont les rendements ne sont pas parfaitement corrélés. Elle ne supprime pas le risque systématique.</div>
+</div>
+
+<div class="q-card" data-answer="A">
+  <div class="q-num">Question 18</div>
+  <div class="q-text">Le ratio de Sharpe d'un portefeuille mesure&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q18" value="A"> A. La surperformance par rapport au taux sans risque, rapportée à la volatilité du portefeuille</label>
+    <label class="opt"><input type="radio" name="q18" value="B"> B. Le taux de rendement brut avant frais</label>
+    <label class="opt"><input type="radio" name="q18" value="C"> C. Le rapport entre dividendes et bénéfices</label>
+    <label class="opt"><input type="radio" name="q18" value="D"> D. L'écart entre le rendement du portefeuille et celui de l'indice de marché</label>
+  </div>
+  <div class="feedback"><strong>Ratio de Sharpe = (Rendement portefeuille − Taux sans risque) / Écart-type du portefeuille.</strong> Plus il est élevé, meilleure est la rémunération du risque pris.</div>
+</div>
+
+<div class="q-card" data-answer="D">
+  <div class="q-num">Question 19</div>
+  <div class="q-text">Un OPCVM de type monétaire est privilégié pour placer une trésorerie excédentaire à court terme car&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q19" value="A"> A. Il offre le rendement le plus élevé du marché</label>
+    <label class="opt"><input type="radio" name="q19" value="B"> B. Il est garanti en capital par l'État</label>
+    <label class="opt"><input type="radio" name="q19" value="C"> C. Il est investi uniquement en actions cotées</label>
+    <label class="opt"><input type="radio" name="q19" value="D"> D. Il présente une liquidité élevée et un risque limité, adapté aux placements court terme</label>
+  </div>
+  <div class="feedback">Les <strong>OPCVM monétaires</strong> investissent en instruments du marché monétaire (court terme). Ils combinent liquidité immédiate et faible risque, idéaux pour les excédents de trésorerie temporaires.</div>
+</div>
+
+<div class="q-card" data-answer="B">
+  <div class="q-num">Question 20</div>
+  <div class="q-text">Le risque de taux d'intérêt sur un portefeuille obligataire se manifeste par&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q20" value="A"> A. Une hausse de la valeur des obligations quand les taux montent</label>
+    <label class="opt"><input type="radio" name="q20" value="B"> B. Une baisse de la valeur des obligations quand les taux de marché augmentent</label>
+    <label class="opt"><input type="radio" name="q20" value="C"> C. Une absence d'impact si les obligations sont à taux variable</label>
+    <label class="opt"><input type="radio" name="q20" value="D"> D. Un risque uniquement sur les obligations d'État</label>
+  </div>
+  <div class="feedback">Relation inverse : quand les taux de marché <strong>augmentent</strong>, la valeur des obligations à taux fixe existantes <strong>baisse</strong>. C'est le risque de taux fondamental en gestion obligataire.</div>
+</div>
+
+<div class="q-card" data-answer="C">
+  <div class="q-num">Question 21</div>
+  <div class="q-text">La frontière efficiente (Markowitz) représente l'ensemble des portefeuilles&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q21" value="A"> A. Ayant le rendement maximal sans contrainte de risque</label>
+    <label class="opt"><input type="radio" name="q21" value="B"> B. Investis uniquement en actifs sans risque</label>
+    <label class="opt"><input type="radio" name="q21" value="C"> C. Offrant le rendement maximum pour un niveau de risque donné</label>
+    <label class="opt"><input type="radio" name="q21" value="D"> D. Contenant exclusivement des obligations souveraines</label>
+  </div>
+  <div class="feedback">La <strong>frontière efficiente</strong> regroupe les combinaisons d'actifs qui maximisent le rendement attendu pour chaque niveau de risque. Tout portefeuille en dessous est sous-optimal.</div>
+</div>
+
+<!-- ===== C2.5 ===== -->
+<div class="section-title">Compétence 2.5 — Concevoir un système de reporting optimal</div>
+
+<div class="q-card" data-answer="A">
+  <div class="q-num">Question 22</div>
+  <div class="q-text">Un tableau de bord financier efficace doit prioritairement contenir&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q22" value="A"> A. Des indicateurs clés de performance (KPI) alignés sur les objectifs stratégiques de l'entreprise</label>
+    <label class="opt"><input type="radio" name="q22" value="B"> B. L'intégralité des données comptables brutes</label>
+    <label class="opt"><input type="radio" name="q22" value="C"> C. Uniquement des ratios de rentabilité</label>
+    <label class="opt"><input type="radio" name="q22" value="D"> D. Les états financiers réglementaires complets</label>
+  </div>
+  <div class="feedback">Un reporting optimal repose sur des <strong>KPI pertinents</strong> (peu nombreux, mesurables, actionnables) liés aux objectifs. La surcharge d'information nuit à la prise de décision.</div>
+</div>
+
+<div class="q-card" data-answer="D">
+  <div class="q-num">Question 23</div>
+  <div class="q-text">L'analyse des écarts (budget vs réalisé) dans un reporting sert à&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q23" value="A"> A. Sanctionner les responsables des centres de coûts</label>
+    <label class="opt"><input type="radio" name="q23" value="B"> B. Établir les états financiers annuels réglementaires</label>
+    <label class="opt"><input type="radio" name="q23" value="C"> C. Calculer l'impôt sur les sociétés dû</label>
+    <label class="opt"><input type="radio" name="q23" value="D"> D. Identifier les dérives et prendre des actions correctives pour atteindre les objectifs</label>
+  </div>
+  <div class="feedback">L'analyse des écarts est un <strong>outil de pilotage</strong> : elle identifie les causes de déviation (volume, prix, mix…) pour déclencher des actions correctives, pas pour sanctionner.</div>
+</div>
+
+<div class="q-card" data-answer="B">
+  <div class="q-num">Question 24</div>
+  <div class="q-text">La méthode du Balanced Scorecard (BSC) organise les indicateurs selon&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q24" value="A"> A. Deux axes : financier et non financier</label>
+    <label class="opt"><input type="radio" name="q24" value="B"> B. Quatre perspectives : financière, clients, processus internes, apprentissage/croissance</label>
+    <label class="opt"><input type="radio" name="q24" value="C"> C. Trois niveaux hiérarchiques : stratégique, tactique, opérationnel</label>
+    <label class="opt"><input type="radio" name="q24" value="D"> D. Six domaines : trésorerie, rentabilité, liquidité, solvabilité, croissance, risque</label>
+  </div>
+  <div class="feedback">Le <strong>BSC de Kaplan & Norton</strong> articule la stratégie autour de 4 perspectives interdépendantes : financière, clients, processus internes et apprentissage organisationnel.</div>
+</div>
+
+<div class="q-card" data-answer="C">
+  <div class="q-num">Question 25</div>
+  <div class="q-text">Dans un reporting, le principe de « pertinence » signifie que les informations produites doivent&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q25" value="A"> A. Être exhaustives et couvrir toutes les données disponibles</label>
+    <label class="opt"><input type="radio" name="q25" value="B"> B. Respecter les normes IFRS sans exception</label>
+    <label class="opt"><input type="radio" name="q25" value="C"> C. Être utiles à la prise de décision des destinataires</label>
+    <label class="opt"><input type="radio" name="q25" value="D"> D. Être produites en temps réel toutes les heures</label>
+  </div>
+  <div class="feedback">La <strong>pertinence</strong> est le critère central du reporting : l'information doit influencer positivement la décision de son destinataire. L'exhaustivité sans filtre crée au contraire du bruit informationnel.</div>
+</div>
+
+<div class="q-card" data-answer="A">
+  <div class="q-num">Question 26</div>
+  <div class="q-text">Le reporting flash (ou reporting rapide) se caractérise par&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q26" value="A"> A. Une fréquence élevée, des données estimées, pour une prise de décision rapide</label>
+    <label class="opt"><input type="radio" name="q26" value="B"> B. Une production annuelle avec données certifiées par l'auditeur</label>
+    <label class="opt"><input type="radio" name="q26" value="C"> C. L'utilisation exclusive de données historiques sur 5 ans</label>
+    <label class="opt"><input type="radio" name="q26" value="D"> D. Un rapport destiné uniquement aux actionnaires institutionnels</label>
+  </div>
+  <div class="feedback">Le <strong>reporting flash</strong> privilégie la rapidité (hebdomadaire, voire quotidien) sur la précision. Les estimations permettent au management d'agir vite sur les déviations détectées.</div>
+</div>
+
+<!-- ===== C2.6 ===== -->
+<div class="section-title">Compétence 2.6 — Consolider les données relatives aux risques et à la situation financière</div>
+
+<div class="q-card" data-answer="D">
+  <div class="q-num">Question 27</div>
+  <div class="q-text">La consolidation des comptes d'un groupe vise principalement à&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q27" value="A"> A. Fusionner juridiquement les entités du groupe</label>
+    <label class="opt"><input type="radio" name="q27" value="B"> B. Calculer l'impôt sur les sociétés du groupe</label>
+    <label class="opt"><input type="radio" name="q27" value="C"> C. Aligner les méthodes comptables sur les normes locales de chaque filiale</label>
+    <label class="opt"><input type="radio" name="q27" value="D"> D. Présenter une image fidèle de la situation financière de l'ensemble du groupe comme s'il était une entité unique</label>
+  </div>
+  <div class="feedback">La consolidation <strong>élimine les opérations intra-groupe</strong> (ventes croisées, prêts internes…) et présente les états financiers du groupe comme une entité économique unique.</div>
+</div>
+
+<div class="q-card" data-answer="B">
+  <div class="q-num">Question 28</div>
+  <div class="q-text">En consolidation, l'intégration globale s'applique lorsque la société mère&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q28" value="A"> A. Détient entre 20 % et 50 % du capital d'une filiale</label>
+    <label class="opt"><input type="radio" name="q28" value="B"> B. Détient plus de 50 % des droits de vote et exerce un contrôle exclusif</label>
+    <label class="opt"><input type="radio" name="q28" value="C"> C. Exerce une influence notable sans contrôle</label>
+    <label class="opt"><input type="radio" name="q28" value="D"> D. Détient exactement 50 % du capital</label>
+  </div>
+  <div class="feedback"><strong>Intégration globale</strong> : contrôle exclusif (> 50 % des droits de vote). <strong>Mise en équivalence</strong> : influence notable (20–50 %). <strong>Intégration proportionnelle</strong> (IFRS : supprimée) : contrôle conjoint.</div>
+</div>
+
+<div class="q-card" data-answer="C">
+  <div class="q-num">Question 29</div>
+  <div class="q-text">La Value at Risk (VaR) mesure&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q29" value="A"> A. La valeur maximale pouvant être gagnée sur un portefeuille</label>
+    <label class="opt"><input type="radio" name="q29" value="B"> B. Le rendement moyen d'un actif sur une période donnée</label>
+    <label class="opt"><input type="radio" name="q29" value="C"> C. La perte maximale probable sur un portefeuille pour un horizon et un niveau de confiance donnés</label>
+    <label class="opt"><input type="radio" name="q29" value="D"> D. Le coût du capital ajusté au risque</label>
+  </div>
+  <div class="feedback"><strong>VaR</strong> : « Avec une probabilité de X%, les pertes ne dépasseront pas Y€ sur une période T. » C'est l'indicateur de risque de marché standard des institutions financières.</div>
+</div>
+
+<div class="q-card" data-answer="A">
+  <div class="q-num">Question 30</div>
+  <div class="q-text">Le risque de change impacte une entreprise exportatrice lorsque&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q30" value="A"> A. La monnaie étrangère dans laquelle elle facture se déprécie par rapport à l'euro</label>
+    <label class="opt"><input type="radio" name="q30" value="B"> B. Ses charges d'exploitation augmentent en raison de l'inflation domestique</label>
+    <label class="opt"><input type="radio" name="q30" value="C"> C. Les taux d'intérêt interbancaires augmentent</label>
+    <label class="opt"><input type="radio" name="q30" value="D"> D. Le cours des matières premières baisse sur les marchés internationaux</label>
+  </div>
+  <div class="feedback">Un exportateur qui facture en devise étrangère subit une perte si cette devise <strong>se déprécie</strong> : les créances en devises valent moins en euros à l'encaissement. Il peut se couvrir par un change à terme.</div>
+</div>
+
+<div class="q-card" data-answer="D">
+  <div class="q-num">Question 31</div>
+  <div class="q-text">Un swap de taux d'intérêt est utilisé par une entreprise endettée à taux variable pour&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q31" value="A"> A. Spéculer sur la hausse des marchés actions</label>
+    <label class="opt"><input type="radio" name="q31" value="B"> B. Refinancer ses obligations arrivant à maturité</label>
+    <label class="opt"><input type="radio" name="q31" value="C"> C. Convertir ses créances clients en liquidités</label>
+    <label class="opt"><input type="radio" name="q31" value="D"> D. Se couvrir contre une hausse des taux en échangeant son flux variable contre un flux fixe</label>
+  </div>
+  <div class="feedback">Le <strong>swap de taux</strong> permet à l'entreprise d'échanger des flux d'intérêts : elle reçoit du variable (correspondant à son emprunt) et paie du fixe → couverture contre la hausse des taux.</div>
+</div>
+
+<div class="q-card" data-answer="B">
+  <div class="q-num">Question 32</div>
+  <div class="q-text">Le ratio d'autonomie financière se calcule comme&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q32" value="A"> A. Résultat net / Chiffre d'affaires</label>
+    <label class="opt"><input type="radio" name="q32" value="B"> B. Capitaux propres / Total dettes financières (ou Total passif)</label>
+    <label class="opt"><input type="radio" name="q32" value="C"> C. EBE / Charges financières</label>
+    <label class="opt"><input type="radio" name="q32" value="D"> D. Actif circulant / Passif circulant</label>
+  </div>
+  <div class="feedback"><strong>Autonomie financière = Capitaux propres / Dettes financières</strong> (parfois sur Total passif). Plus ce ratio est élevé, moins l'entreprise dépend des financeurs externes.</div>
+</div>
+
+<div class="q-card" data-answer="C">
+  <div class="q-num">Question 33</div>
+  <div class="q-text">Le ratio de couverture des intérêts (Interest Coverage Ratio) évalue&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q33" value="A"> A. La part des capitaux propres dans le financement total</label>
+    <label class="opt"><input type="radio" name="q33" value="B"> B. La liquidité immédiate de l'entreprise</label>
+    <label class="opt"><input type="radio" name="q33" value="C"> C. La capacité de l'entreprise à couvrir ses charges financières avec son résultat d'exploitation</label>
+    <label class="opt"><input type="radio" name="q33" value="D"> D. La rentabilité économique des investissements réalisés</label>
+  </div>
+  <div class="feedback"><strong>ICR = EBIT / Charges financières.</strong> Un ratio &lt; 1,5 est souvent considéré comme alarmant ; il signifie que l'entreprise peine à honorer ses intérêts depuis son exploitation courante.</div>
+</div>
+
+<div class="q-card" data-answer="A">
+  <div class="q-num">Question 34</div>
+  <div class="q-text">Dans la cartographie des risques financiers, le risque de liquidité désigne&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q34" value="A"> A. L'incapacité de l'entreprise à faire face à ses échéances de paiement à court terme</label>
+    <label class="opt"><input type="radio" name="q34" value="B"> B. Une baisse de la valeur des actifs financiers en portefeuille</label>
+    <label class="opt"><input type="radio" name="q34" value="C"> C. La variation défavorable des taux d'intérêt sur les emprunts</label>
+    <label class="opt"><input type="radio" name="q34" value="D"> D. La perte de valeur d'une devise de facturation</label>
+  </div>
+  <div class="feedback">Le <strong>risque de liquidité</strong> est l'impossibilité de faire face à ses obligations de paiement à court terme. Il peut conduire à la cessation de paiements même si l'entreprise est solvable à long terme.</div>
+</div>
+
+<div class="q-card" data-answer="D">
+  <div class="q-num">Question 35</div>
+  <div class="q-text">Le goodwill (écart d'acquisition) constaté lors d'une consolidation représente&nbsp;:</div>
+  <div class="options">
+    <label class="opt"><input type="radio" name="q35" value="A"> A. La différence entre le chiffre d'affaires consolidé et la somme des CA individuels</label>
+    <label class="opt"><input type="radio" name="q35" value="B"> B. L'écart de conversion lié aux filiales étrangères</label>
+    <label class="opt"><input type="radio" name="q35" value="C"> C. Le montant des dividendes inter-filiales éliminés</label>
+    <label class="opt"><input type="radio" name="q35" value="D"> D. L'excédent du prix d'acquisition payé sur la juste valeur des actifs nets identifiables acquis</label>
+  </div>
+  <div class="feedback"><strong>Goodwill = Prix d'acquisition − Juste valeur des actifs nets identifiables.</strong> Il représente les actifs immatériels non identifiables séparément (réputation, clientèle, savoir-faire). En IFRS il n'est plus amorti mais testé à la dépréciation (IAS 36).</div>
+</div>
+
+</form>
+
+<button id="submit-btn" onclick="submitQCM()">Valider mes réponses</button>
+
+<div id="results">
+  <h2>Résultats de votre évaluation</h2>
+  <div id="score-display"></div>
+  <div id="mention"></div>
+  <div id="breakdown">
+    <h3>Score par compétence</h3>
+    <div id="breakdown-rows"></div>
+  </div>
+  <p style="color:var(--muted);font-size:.85rem;margin-top:8px;">Les explications sont affichées sous chaque question.</p>
+  <button id="restart-btn" onclick="restartQCM()">Recommencer le QCM</button>
+</div>
+
+<script>
+const TOTAL = 35;
+const DURATION = 45 * 60; // seconds
+let timeLeft = DURATION;
+let timerInterval;
+let submitted = false;
+
+// Competency ranges (1-indexed questions)
+const competencies = [
+  { label: "C2.1 — Prévisionnel pluriannuel", qs: [1,2,3,4,5,6] },
+  { label: "C2.2 — Budget prévisionnel MT", qs: [7,8,9,10,11] },
+  { label: "C2.3 — Plan de trésorerie", qs: [12,13,14,15,16] },
+  { label: "C2.4 — Portefeuille d'actifs", qs: [17,18,19,20,21] },
+  { label: "C2.5 — Reporting optimal", qs: [22,23,24,25,26] },
+  { label: "C2.6 — Consolidation & risques", qs: [27,28,29,30,31,32,33,34,35] }
+];
+
+function startTimer() {
+  timerInterval = setInterval(() => {
+    timeLeft--;
+    if (timeLeft <= 0) {
+      clearInterval(timerInterval);
+      if (!submitted) submitQCM(true);
+      return;
+    }
+    updateTimerDisplay();
+  }, 1000);
+}
+
+function updateTimerDisplay() {
+  const m = Math.floor(timeLeft / 60);
+  const s = timeLeft % 60;
+  const el = document.getElementById('timer');
+  el.textContent = String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+  el.className = timeLeft <= 300 ? 'danger' : timeLeft <= 600 ? 'warning' : '';
+}
+
+function updateProgress() {
+  const cards = document.querySelectorAll('.q-card');
+  let answered = 0;
+  cards.forEach(card => {
+    const name = card.querySelector('input[type=radio]')?.name;
+    if (name && document.querySelector(`input[name="${name}"]:checked`)) answered++;
+  });
+  document.getElementById('answered-count').textContent = answered;
+  document.getElementById('progress-bar').style.width = (answered / TOTAL * 100) + '%';
+}
+
+document.getElementById('qcm-form').addEventListener('change', updateProgress);
+
+function submitQCM(timeUp = false) {
+  if (submitted) return;
+  submitted = true;
+  clearInterval(timerInterval);
+
+  const cards = document.querySelectorAll('.q-card');
+  let totalScore = 0;
+  const compScores = competencies.map(c => ({ ...c, score: 0, total: c.qs.length }));
+
+  cards.forEach((card, idx) => {
+    const qNum = idx + 1;
+    const correct = card.dataset.answer;
+    const name = `q${qNum}`;
+    const selected = document.querySelector(`input[name="${name}"]:checked`);
+    const opts = card.querySelectorAll('.opt');
+    const feedback = card.querySelector('.feedback');
+
+    opts.forEach(opt => {
+      opt.classList.add('disabled');
+      const val = opt.querySelector('input').value;
+      if (val === correct) {
+        if (!selected || selected.value !== correct) opt.classList.add('missed');
+        else opt.classList.add('correct');
+      }
+    });
+
+    if (selected) {
+      if (selected.value === correct) {
+        totalScore++;
+        selected.closest('.opt').classList.add('correct');
+        if (feedback) { feedback.classList.add('show','ok'); }
+        // Update competency score
+        compScores.forEach(c => { if (c.qs.includes(qNum)) c.score++; });
+      } else {
+        selected.closest('.opt').classList.add('wrong');
+        if (feedback) { feedback.classList.add('show','ko'); }
+      }
+    } else {
+      if (feedback) { feedback.classList.add('show','ko'); }
+    }
+  });
+
+  // Disable all radios
+  document.querySelectorAll('input[type=radio]').forEach(r => r.disabled = true);
+  document.getElementById('submit-btn').disabled = true;
+
+  // Show results
+  const pct = Math.round(totalScore / TOTAL * 100);
+  const scoreEl = document.getElementById('score-display');
+  scoreEl.textContent = `${totalScore} / ${TOTAL}`;
+  scoreEl.className = pct >= 80 ? 'excellent' : pct >= 60 ? 'good' : pct >= 40 ? 'medium' : 'poor';
+
+  const mention = pct >= 80 ? '🏆 Excellent — Maîtrise confirmée' :
+                  pct >= 60 ? '✅ Satisfaisant — Quelques points à consolider' :
+                  pct >= 40 ? '⚠️ Insuffisant — Révisions nécessaires' :
+                              '❌ Insuffisant — Reprise du cours recommandée';
+  document.getElementById('mention').textContent = mention + (timeUp ? ' (temps écoulé)' : '');
+
+  const rows = document.getElementById('breakdown-rows');
+  compScores.forEach(c => {
+    const pctC = Math.round(c.score / c.total * 100);
+    const color = pctC >= 80 ? 'var(--success)' : pctC >= 60 ? 'var(--accent)' : pctC >= 40 ? 'var(--warning)' : 'var(--danger)';
+    rows.innerHTML += `<div class="brow"><span>${c.label}</span><span style="color:${color}">${c.score}/${c.total} (${pctC}%)</span></div>`;
+  });
+
+  document.getElementById('results').style.display = 'block';
+  document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function restartQCM() {
+  location.reload();
+}
+
+// Start on load
+startTimer();
+updateTimerDisplay();
+</script>
+</body>
+</html>
